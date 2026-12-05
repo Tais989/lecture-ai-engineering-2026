@@ -177,15 +177,32 @@
 - 戻し方と、戻した結果：`terraform.tfvars` の `model_id` を `us.amazon.nova-lite-v1:0` に書き戻し、`terraform plan -out=day7.tfplan` で差分が `nova-micro → nova-lite` の1件だけであることを確認してから、`terraform apply day7.tfplan` を実行した。ログの `Using model:` が `us.amazon.nova-lite-v1:0` に戻ったことを確認した。
 ### 発展1 の記録
 
-<!-- 発展1 まで進んだら書きます。API キーは書きません。 -->
-
-- 接続先と、使ったモデル：
+- 接続先と、使ったモデル：外部の LLM API の Gemini API（`generativelanguage.googleapis.com`、`gemini-3.5-flash-lite`）。`terraform.tfvars` の `model_id` を書き換え、Lambda の環境変数 `MODEL_ID` で渡した。
 - API の仕様（認証・リクエストとレスポンスの形）：
-- API キーの渡し方：
+  - 認証は、ヘッダー `x-goog-api-key`（Bedrock は Lambda の実行ロール）。
+  - 履歴は `contents`（役割は `user`・`model`）、本文は `parts[].text`、生成の設定は `generationConfig`。Bedrock の `assistant` は、送るときだけ `model` に変えた。
+  - 回答は `candidates[0].content.parts[].text`、トークン数は `usageMetadata`。考えている途中の `thought` は除いて連結した。
+  - HTTP の呼び出しは、標準ライブラリの `urllib.request`（待ち時間は 25 秒。API Gateway の上限 29 秒より短くした）。
+- API キーの渡し方：AWS CLI で Secrets Manager に保存した（`aws secretsmanager create-secret`）。Terraform は、`data "aws_secretsmanager_secret"` で ARN だけを読み、キーの値は state に入れていない。Lambda の実行ロールには、このシークレットだけを対象にした `secretsmanager:GetSecretValue` を付けた。Lambda は `get_secret_value` でキーを読み、グローバル変数に入れて使い回す。キーはコードにも Git にも書いていない。
 - 観測した失敗と、その原因・修正の根拠：
-- 動作の結果（Lambda のログなど）：
-- 元に戻した結果（発展2 に進む場合。plan の最後の行と、ログの `Using model:`）：
+  - 最初の `curl` が 401（`API key not valid`、`UNAUTHENTICATED`、`ACCESS_TOKEN_TYPE_UNSUPPORTED`）。認証の失敗で、Codespaces に設定されていたキーが、使えない状態だった。Google AI Studio でキーを作り直し、ターミナルに設定し直したところ、同じ `curl` が成功した。
+  - 手順書の表のとおり、401・403 は「認証」を疑う、という切り分けが役に立った。
+- 動作の結果（Lambda のログなど）：画面から「桃太郎の話を3行で教えてください」を送り、回答が返った。ログは次のとおり。
+  - `Using model: gemini-3.5-flash-lite`
+  - `Gemini usage`：入力 10・出力 37・合計 47 トークン、`finishReason: STOP`
+  - `REPORT`：Duration 3565.15 ms、Billed Duration 3958 ms、Init Duration 392.32 ms（最初の呼び出し）
+  - 比較（Bedrock の nova-lite は、入力 11・出力 69、Duration 2746.66 ms）：Gemini は回答が短く、外部の API を呼ぶ分、少し時間がかかった。1回の測定なので、傾向として記録する。
+- plan（アカウント ID・メールは伏せ字）：
 
+```text
+ # aws_iam_role_policy.chat_lambda_gemini_secret will be created
+  # aws_lambda_function.chat will be updated in-place
+Plan: 1 to add, 1 to change, 0 to destroy.
+
+```
+
+  Secrets Manager の読み取り権限を 1 件追加し、Lambda を 1 件更新した。削除はなかった。
+- 元に戻した結果（発展2 に進む場合。plan の最後の行と、ログの `Using model:`）：（元に戻したあとに書く）
 ### 発展2 の記録
 
 <!-- 発展2 まで進んだら書きます。plan やログは、必要な部分を貼り付けてかまいません（アカウント ID・メールアドレスは伏せます。plan は STEP 3 の手順 5 のコマンドの結果から貼ります）。 -->
