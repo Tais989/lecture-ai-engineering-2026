@@ -203,6 +203,8 @@ Plan: 1 to add, 1 to change, 0 to destroy.
 
   Secrets Manager の読み取り権限を 1 件追加し、Lambda を 1 件更新した。削除はなかった。
 - 元に戻した結果（発展2 に進む場合。plan の最後の行と、ログの `Using model:`）：（元に戻したあとに書く）
+- 元に戻した結果（発展2 に進む場合。plan の最後の行と、ログの `Using model:`）：`index.py` と `lambda.tf` は `git restore` で戻し、`terraform.tfvars` の `model_id` は `us.nova-lite-v1:0` ではなく、元の `us.amazon.nova-lite-v1:0` に書き直した。plan の最後の行は `Plan: 0 to add, 1 to change, 1 to destroy.`（Secrets Manager の読み取り権限 1 件が外れ、Lambda が 1 件更新された）。`terraform apply` は `Apply complete! Resources: 0 added, 1 changed, 1 destroyed.`。画面から質問して回答が返り、ログの `Using model:` が `us.amazon.nova-lite-v1:0` に戻ったことを確認した（入力 11・出力 49・合計 60 トークン、Duration 2811.07 ms）。Secrets Manager のシークレット（`simplechat/gemini-api-key`）は残してあり、片付けのときに削除する。
+
 ### 発展2 の記録
 
 <!-- 発展2 まで進んだら書きます。plan やログは、必要な部分を貼り付けてかまいません（アカウント ID・メールアドレスは伏せます。plan は STEP 3 の手順 5 のコマンドの結果から貼ります）。 -->
