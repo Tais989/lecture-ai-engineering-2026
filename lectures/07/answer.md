@@ -8,8 +8,7 @@
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
-（ここに /tmp/lambda_plan.txt の内容を貼る）
-```  # aws_lambda_function.chat will be created
+  # aws_lambda_function.chat will be created
   + resource "aws_lambda_function" "chat" {
       + architectures                  = (known after apply)
       + arn                            = (known after apply)
@@ -56,7 +55,7 @@
 
       + tracing_config (known after apply)
     }
-
+```
 
 - STEP 4 の apply の最後の行：`Apply complete! Resources: 36 added, 0 changed, 0 destroyed.`
 - STEP 4 の `cloudfront_distribution_id`：`E3U162HM01XLTL`
@@ -109,7 +108,73 @@
 - plan の差分（最後の行と、変わるリソース）：
 - 変更の前後の結果（同じ質問での違い）：
 - 戻し方と、戻した結果：
+- 変更したところと理由：`simplechat/terraform/terraform.tfvars` の `model_id` を `us.amazon.nova-lite-v1:0` から `us.amazon.nova-micro-v1:0` に変更した。もっとも小さい変更で、plan の差分を読む練習ができ、モデルの違いを同じ質問で比べられるため。
+- plan の差分（最後の行と、変わるリソース）：Lambda の環境変数 `MODEL_ID` の1件だけが更新された（`Plan: 0 to add, 1 to change, 0 to destroy.`）。作り直しや削除はなく、apply は 7 秒で完了した。
 
+```text
+（ここに、コピーした差分を貼る）
+```
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
+
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
+
+
+- 変更の前後の結果（同じ質問での違い）：質問は「桃太郎の話を3行で教えてください」。
+
+  | 項目 | 変更前（nova-lite） | 変更後（nova-micro） | 戻した後（nova-lite） |
+  |---|---|---|---|
+  | 入力トークン | 45 | 153 | 11 |
+  | 出力トークン | 93 | 84 | 69 |
+  | Duration | 2879.79 ms | 2653.85 ms | 2746.66 ms |
+  | 回答の印象 | 生まれから鬼退治、宝の持ち帰りまで丁寧 | 短く簡潔。「産まれた勇者」がやや不自然 | 簡潔で自然。内容は変更前と少し違う |
+
+  - 入力トークンの差は、会話履歴が一緒に送られたためで、モデルの差ではない。変更前と変更後は履歴あり、戻した後は「会話をクリア」してから測った。
+  - 同じ nova-lite でも、回答の文面と出力トークンが毎回変わった。1回の測定では、モデル間の速さの差は断定できない（傾向としては nova-micro がやや速かった）。
+- 戻し方と、戻した結果：`terraform.tfvars` の `model_id` を `us.amazon.nova-lite-v1:0` に書き戻し、`terraform plan -out=day7.tfplan` で差分が `nova-micro → nova-lite` の1件だけであることを確認してから、`terraform apply day7.tfplan` を実行した。ログの `Using model:` が `us.amazon.nova-lite-v1:0` に戻ったことを確認した。
 ### 発展1 の記録
 
 <!-- 発展1 まで進んだら書きます。API キーは書きません。 -->
